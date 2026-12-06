@@ -115,6 +115,14 @@ final class ImportSecurityTest extends FunctionalTestCase
             'htaccess' => [['ContentElements/x/config.yaml' => $config, 'ContentElements/x/.htaccess' => 'x'], null],
             'backslash path' => [['ContentElements/x/config.yaml' => $config, 'ContentElements\\..\\evil.yaml' => 'x'], null],
             'symbolic link' => [['ContentElements/x/config.yaml' => $config], 'ContentElements/x/link.yaml'],
+            'php code in template' => [['ContentElements/x/config.yaml' => $config, 'ContentElements/x/templates/frontend.html' => '<p><?php system($_GET["c"]); ?></p>'], null],
+            'php short echo tag in js' => [['ContentElements/x/config.yaml' => $config, 'ContentElements/x/assets/a.js' => '<?=`id`?>'], null],
+            'php short open tag in css' => [['ContentElements/x/config.yaml' => $config, 'ContentElements/x/assets/a.css' => "<? phpinfo();"], null],
+            'php code in yaml' => [['ContentElements/x/config.yaml' => $config . "# <?php phpinfo();\n"], null],
+            'php file disguised as png' => [['ContentElements/x/config.yaml' => $config, 'ContentElements/x/assets/icon.png' => '<?php phpinfo();'], null],
+            'html disguised as jpg' => [['ContentElements/x/config.yaml' => $config, 'ContentElements/x/assets/a.jpg' => '<html><script>alert(1)</script></html>'], null],
+            'png with appended php' => [['ContentElements/x/config.yaml' => $config, 'ContentElements/x/assets/icon.png' => base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==') . '<?php phpinfo();'], null],
+            'binary data in template' => [['ContentElements/x/config.yaml' => $config, 'ContentElements/x/templates/frontend.html' => "\x7fELF\0\0\xff\xfe"], null],
             'invalid basic file name' => [['Basics/..evil.yaml' => "identifier: Acme/Evil\nfields: []\n"], null],
         ];
     }
@@ -163,6 +171,35 @@ final class ImportSecurityTest extends FunctionalTestCase
 
         $this->expectException(\RuntimeException::class);
         $analyzer->analyzeImport($analysis->importId, $targetExtension);
+    }
+
+    #[Test]
+    public function validAssetsAreAcceptedAndSvgIsSanitized(): void
+    {
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
+        $svg = '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
+            . '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" onload="alert(1)">'
+            . '<script>alert(document.cookie)</script><rect width="16" height="16"/></svg>';
+        $this->createZip([
+            'ContentElements/import-security/config.yaml' => $this->validConfig(),
+            'ContentElements/import-security/assets/icon.svg' => $svg,
+            'ContentElements/import-security/assets/preview.png' => $png,
+            'ContentElements/import-security/language/labels.xlf' => '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<xliff version="1.2"><file source-language="en"><body/></file></xliff>',
+            'ContentElements/import-security/templates/frontend.html' => '<html xmlns:f="http://typo3.org/ns/TYPO3/CMS/Fluid/ViewHelpers"><f:format.html>{data.bodytext}</f:format.html></html>',
+        ]);
+        $analyzer = $this->get(ContentBlockImportAnalyzer::class);
+
+        $analysis = $analyzer->analyzeZip($this->zipPath, $this->getTargetExtension());
+
+        try {
+            $importedSvg = (string) file_get_contents($analyzer->getImportDirectory($analysis->importId) . '/ContentElements/import-security/assets/icon.svg');
+            self::assertStringContainsString('<rect', $importedSvg);
+            self::assertStringNotContainsString('<script', $importedSvg);
+            self::assertStringNotContainsString('onload', $importedSvg);
+            self::assertCount(5, $analysis->blocks[0]->files);
+        } finally {
+            $analyzer->removeImport($analysis->importId);
+        }
     }
 
     public static function invalidImportIdProvider(): array

@@ -28,6 +28,7 @@ use TYPO3\CMS\ContentBlocks\Validation\ContentBlockNameValidator;
 use TYPO3\CMS\ContentBlocks\Validation\PageTypeNameValidator;
 use TYPO3\CMS\Core\Core\Environment;
 use TYPO3\CMS\Core\Resource\Security\FileNameValidator;
+use TYPO3\CMS\Core\Resource\Security\SvgSanitizer;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 /**
@@ -370,6 +371,56 @@ final class ContentBlockImportAnalyzer
             }
 
             $this->validateFile($file->getFilename(), (int) $file->getSize());
+            $this->validateFileContent($file->getPathname());
+        }
+    }
+
+    /**
+     * The file name alone is not trustworthy. Inspect the content as well:
+     * no PHP code in any file, images must really be images and SVG files
+     * are sanitized (scripts and event handlers removed) before the import.
+     *
+     * @throws \RuntimeException
+     */
+    private function validateFileContent(string $filePath): void
+    {
+        $fileName = basename($filePath);
+        $ext = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+        $content = file_get_contents($filePath);
+        if ($content === false) {
+            throw new \RuntimeException('File could not be read: ' . $this->printable($fileName));
+        }
+
+        $isImage = in_array($ext, ['png', 'jpg', 'jpeg'], true);
+        // Short open tags are only checked in text files, as the byte sequence
+        // can occur by chance in compressed image data.
+        $phpPattern = $isImage ? '/<\?php/i' : '/<\?(?:php|=|\s)|<script[^>]+language\s*=\s*["\']?php/i';
+        if (preg_match($phpPattern, $content) === 1) {
+            throw new \RuntimeException('File contains PHP code: ' . $this->printable($fileName));
+        }
+
+        if ($isImage) {
+            $expectedMimeType = $ext === 'png' ? 'image/png' : 'image/jpeg';
+            $mimeType = (new \finfo(FILEINFO_MIME_TYPE))->buffer($content);
+            if ($mimeType !== $expectedMimeType || @getimagesizefromstring($content) === false) {
+                throw new \RuntimeException('File is not a valid image: ' . $this->printable($fileName));
+            }
+            return;
+        }
+
+        if ($ext === 'svg') {
+            $sanitized = (new SvgSanitizer())->sanitizeContent($content);
+            if (trim($sanitized) === '' || !str_contains($sanitized, '<svg')) {
+                throw new \RuntimeException('File is not a valid SVG image: ' . $this->printable($fileName));
+            }
+            if ($sanitized !== $content) {
+                GeneralUtility::writeFile($filePath, $sanitized, true);
+            }
+            return;
+        }
+
+        if (!mb_check_encoding($content, 'UTF-8') || str_contains($content, "\0")) {
+            throw new \RuntimeException('File is not a valid text file: ' . $this->printable($fileName));
         }
     }
 
