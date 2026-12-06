@@ -18,6 +18,8 @@ declare(strict_types=1);
 namespace FriendsOfTYPO3\ContentBlocksGui\Service;
 
 use FriendsOfTYPO3\ContentBlocksGui\Utility\ContentBlocksUtility;
+use FriendsOfTYPO3\ContentBlocksGui\Utility\ExtensionUtility;
+use FriendsOfTYPO3\ContentBlocksGui\Utility\PathSecurityUtility;
 use Symfony\Component\Yaml\Yaml;
 use TYPO3\CMS\ContentBlocks\Basics\BasicsLoader;
 use TYPO3\CMS\ContentBlocks\Basics\BasicsRegistry;
@@ -38,6 +40,7 @@ final class BasicsService
         protected readonly PackageManager $packageManager,
         protected BasicsRegistry $basicsRegistry,
         protected readonly BasicsLoader $basicsLoader,
+        protected readonly ExtensionUtility $extensionUtility,
     ) {}
 
     /**
@@ -53,7 +56,7 @@ final class BasicsService
         foreach ($registry->getAllBasics() as $loadedBasic) {
             $identifier = $loadedBasic->getIdentifier();
             $parts = explode('/', $identifier);
-            if (count($parts) !== 2) {
+            if (count($parts) !== 2 || !PathSecurityUtility::isValidBasicIdentifier($identifier)) {
                 continue;
             }
 
@@ -210,6 +213,10 @@ final class BasicsService
      */
     protected function getBasicPathForCreate(string $extension, string $identifier): string
     {
+        $this->assertHostExtension($extension);
+        if (!PathSecurityUtility::isValidBasicIdentifier($identifier)) {
+            throw new \InvalidArgumentException('Invalid Basic identifier', 1765000020);
+        }
         $package = $this->packageManager->getPackage($extension);
         $basicsDir = $package->getPackagePath() . 'ContentBlocks/Basics';
 
@@ -220,7 +227,21 @@ final class BasicsService
 
         // Use identifier as filename (e.g., "Vendor-Name.yaml")
         $filename = str_replace('/', '-', $identifier) . '.yaml';
+        PathSecurityUtility::assertPathWithin($basicsDir . '/' . $filename, $basicsDir);
         return $basicsDir . '/' . $filename;
+    }
+
+    /**
+     * Basics may only be written into extensions that are available for
+     * Content Blocks, never into core or third party packages.
+     *
+     * @throws \InvalidArgumentException
+     */
+    protected function assertHostExtension(string $extension): void
+    {
+        if (!PathSecurityUtility::isValidExtensionKey($extension) || !$this->extensionUtility->isEditable($extension)) {
+            throw new \InvalidArgumentException('The selected host extension is not available for Content Blocks.', 1765000021);
+        }
     }
 
     /**
@@ -292,6 +313,10 @@ final class BasicsService
     public function saveBasic(string $extension, string $vendor, string $name, array $fields): void
     {
         $identifier = $vendor . '/' . $name;
+        $this->assertHostExtension($extension);
+        if (!PathSecurityUtility::isValidBasicIdentifier($identifier)) {
+            throw new \InvalidArgumentException('Invalid Basic identifier', 1765000022);
+        }
 
         // Validate circular references
         $validationResult = $this->validateBasic($identifier, $fields);
@@ -514,9 +539,9 @@ final class BasicsService
     {
         $parts = explode('/', $identifier);
 
-        if (count($parts) !== 2) {
+        if (count($parts) !== 2 || !PathSecurityUtility::isValidBasicIdentifier($identifier)) {
             throw new \InvalidArgumentException(
-                sprintf('Invalid Basic identifier format: "%s". Expected "Vendor/Name"', $identifier),
+                sprintf('Invalid Basic identifier format: "%s". Expected "Vendor/Name" (letters, digits, hyphens and underscores)', $identifier),
                 1734000010,
             );
         }

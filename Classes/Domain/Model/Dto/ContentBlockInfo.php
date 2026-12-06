@@ -42,28 +42,11 @@ final class ContentBlockInfo
             'name' => $this->name,
             'vendor' => $this->vendor,
             'table' => $this->table,
-            'sourcePath' => $this->sourcePath,
             'directoryName' => $this->directoryName,
             'fileName' => $this->fileName,
             'files' => $this->files,
             'yaml' => $this->yaml,
             'conflict' => $this->conflict,
         ];
-    }
-
-    public static function fromArray(array $data): self
-    {
-        return new self(
-            type: $data['type'],
-            name: $data['name'],
-            vendor: $data['vendor'] ?? '',
-            table: $data['table'] ?? '',
-            sourcePath: $data['sourcePath'],
-            directoryName: $data['directoryName'] ?? '',
-            fileName: $data['fileName'] ?? '',
-            files: $data['files'],
-            yaml: $data['yaml'],
-            conflict: $data['conflict'] ?? '',
-        );
     }
 }

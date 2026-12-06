@@ -8,6 +8,7 @@ use FriendsOfTYPO3\ContentBlocksGui\Answer\AnswerInterface;
 use FriendsOfTYPO3\ContentBlocksGui\Answer\DataAnswer;
 use FriendsOfTYPO3\ContentBlocksGui\Answer\ErrorContentBlockUsesYamlTagsAnswer;
 use FriendsOfTYPO3\ContentBlocksGui\Utility\DatabaseUtility;
+use FriendsOfTYPO3\ContentBlocksGui\Utility\PathSecurityUtility;
 use FriendsOfTYPO3\ContentBlocksGui\Utility\YamlTagUtility;
 use Symfony\Component\Yaml\Yaml;
 use TYPO3\CMS\ContentBlocks\Builder\ConfigBuilder;
@@ -276,6 +277,12 @@ class ContentTypeService
 
         // Use PackageResolver from EXT:content_blocks to get proper paths
         $availablePackages = $this->packageResolver->getAvailablePackages();
+        if (!is_string($data['extension'] ?? null) || !isset($availablePackages[$data['extension']])) {
+            throw new \RuntimeException('The selected host extension is not available for Content Blocks.');
+        }
+        if (!PathSecurityUtility::isValidBasicIdentifier($identifier)) {
+            throw new \RuntimeException('Invalid Basic identifier.');
+        }
         $basePath = $availablePackages[$data['extension']]->getPackagePath() . ContentBlockPathUtility::getRelativeBasicsPath();
         $basicsFileName = ucfirst($data['contentBlock']['name']) . '.yaml';
 
@@ -285,6 +292,7 @@ class ContentTypeService
         }
 
         // Write the basics file
+        PathSecurityUtility::assertPathWithin($basePath . '/' . $basicsFileName, $basePath);
         file_put_contents(
             $basePath . '/' . $basicsFileName,
             Yaml::dump($yamlConfiguration, 10, 2),

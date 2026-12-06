@@ -21,6 +21,7 @@ use FriendsOfTYPO3\ContentBlocksGui\Domain\Model\Dto\ContentBlockInfo;
 use FriendsOfTYPO3\ContentBlocksGui\Domain\Model\Dto\ImportAnalysis;
 use FriendsOfTYPO3\ContentBlocksGui\Domain\Model\Dto\ImportResult;
 use FriendsOfTYPO3\ContentBlocksGui\Utility\DatabaseUtility;
+use FriendsOfTYPO3\ContentBlocksGui\Utility\PathSecurityUtility;
 use TYPO3\CMS\ContentBlocks\Basics\BasicsLoader;
 use TYPO3\CMS\ContentBlocks\Definition\ContentType\ContentType;
 use TYPO3\CMS\ContentBlocks\Loader\ContentBlockLoader;
@@ -45,6 +46,10 @@ final class ContentBlockImportService
     /**
      * Import content blocks from analyzed ZIP
      *
+     * The analysis must have been created on the server by the
+     * ContentBlockImportAnalyzer. It must never be built from request data.
+     * The caller is responsible for removing the import directory afterwards.
+     *
      * @param array $conflictResolutions Map of block name => strategy ('skip' or 'overwrite')
      */
     public function importContentBlocks(
@@ -62,7 +67,7 @@ final class ContentBlockImportService
                 // Check conflict resolution (conflict is empty string if no conflict)
                 if ($block->conflict !== '') {
                     $strategy = $conflictResolutions[$block->name] ?? 'skip';
-                    if ($strategy === 'skip') {
+                    if ($strategy !== 'overwrite') {
                         $skipped[] = $block;
                         continue;
                     }
@@ -96,9 +101,6 @@ final class ContentBlockImportService
             $this->basicsLoader->loadUncached();
         }
 
-        // Clean up temporary directory
-        GeneralUtility::rmdir($analysis->tempDir, true);
-
         return new ImportResult(
             imported: $imported,
             skipped: $skipped,
@@ -111,18 +113,24 @@ final class ContentBlockImportService
      */
     private function copyContentBlock(ContentBlockInfo $block, string $targetExtension): void
     {
-        $availablePackages = $this->packageResolver->getAvailablePackages();
-        $extensionPath = $availablePackages[$targetExtension]->getPackagePath();
-        $typeSubdir = $this->getTypeSubdirectory($block->type);
-        $targetPath = $extensionPath . '/' . $typeSubdir . '/' . $block->directoryName;
+        $targetPath = $this->getContentBlockTargetPath($block, $targetExtension);
 
         // Create target directory
         GeneralUtility::mkdir_deep($targetPath);
 
         // Copy all files preserving directory structure
         foreach ($block->files as $relativePath) {
+            if (!is_string($relativePath) || !PathSecurityUtility::isValidRelativePath($relativePath)) {
+                throw new \RuntimeException('Invalid file path in content block');
+            }
             $sourcePath = $block->sourcePath . '/' . $relativePath;
             $destPath = $targetPath . '/' . $relativePath;
+
+            if (is_link($sourcePath) || !is_file($sourcePath)) {
+                throw new \RuntimeException('Source file is not a regular file');
+            }
+            PathSecurityUtility::assertPathWithin($sourcePath, $block->sourcePath);
+            PathSecurityUtility::assertPathWithin($destPath, $targetPath);
 
             // Create subdirectory if needed (e.g., templates/, language/)
             $destDir = dirname($destPath);
@@ -131,7 +139,10 @@ final class ContentBlockImportService
             }
 
             // Copy file
-            copy($sourcePath, $destPath);
+            if (!copy($sourcePath, $destPath)) {
+                throw new \RuntimeException('Failed to copy file ' . $relativePath);
+            }
+            GeneralUtility::fixPermissions($destPath);
         }
     }
 
@@ -140,14 +151,19 @@ final class ContentBlockImportService
      */
     private function copyBasic(ContentBlockInfo $block, string $targetExtension): void
     {
-        $availablePackages = $this->packageResolver->getAvailablePackages();
-        $extensionPath = $availablePackages[$targetExtension]->getPackagePath();
-        $targetBasicsPath = $extensionPath . '/' . ContentBlockPathUtility::getRelativeBasicsPath() . '/';
+        $targetFile = $this->getBasicTargetFile($block, $targetExtension);
 
-        GeneralUtility::mkdir_deep($targetBasicsPath);
+        if (is_link($block->sourcePath) || !is_file($block->sourcePath)) {
+            throw new \RuntimeException('Source file is not a regular file');
+        }
 
-        $targetFile = $targetBasicsPath . $block->fileName;
-        copy($block->sourcePath, $targetFile);
+        GeneralUtility::mkdir_deep(dirname($targetFile));
+        PathSecurityUtility::assertPathWithin($targetFile, dirname($targetFile));
+
+        if (!copy($block->sourcePath, $targetFile)) {
+            throw new \RuntimeException('Failed to copy Basic ' . $block->fileName);
+        }
+        GeneralUtility::fixPermissions($targetFile);
     }
 
     /**
@@ -159,23 +175,68 @@ final class ContentBlockImportService
             return;
         }
 
-        $availablePackages = $this->packageResolver->getAvailablePackages();
-        $extensionPath = $availablePackages[$targetExtension]->getPackagePath();
-
         if ($block->type === 'BASIC') {
             // Delete existing Basic file
-            $targetFile = $extensionPath . '/' . ContentBlockPathUtility::getRelativeBasicsPath() . '/' . $block->fileName;
-            if (file_exists($targetFile)) {
+            $targetFile = $this->getBasicTargetFile($block, $targetExtension);
+            if (is_link($targetFile) || is_file($targetFile)) {
                 unlink($targetFile);
             }
         } else {
             // Delete existing content block directory
-            $typeSubdir = $this->getTypeSubdirectory($block->type);
-            $targetPath = $extensionPath . '/' . $typeSubdir . '/' . $block->directoryName;
+            $targetPath = $this->getContentBlockTargetPath($block, $targetExtension);
+            if (is_link($targetPath)) {
+                throw new \RuntimeException('Refusing to overwrite a symbolic link');
+            }
             if (is_dir($targetPath)) {
                 GeneralUtility::rmdir($targetPath, true);
             }
         }
+    }
+
+    /**
+     * Absolute path of the target extension, taken from the list of packages
+     * that are available for Content Blocks.
+     *
+     * @throws \RuntimeException
+     */
+    private function getExtensionPath(string $targetExtension): string
+    {
+        $availablePackages = $this->packageResolver->getAvailablePackages();
+        if (!PathSecurityUtility::isValidExtensionKey($targetExtension) || !isset($availablePackages[$targetExtension])) {
+            throw new \RuntimeException('The target extension is not available for content blocks');
+        }
+        return rtrim($availablePackages[$targetExtension]->getPackagePath(), '/');
+    }
+
+    /**
+     * @throws \RuntimeException
+     */
+    private function getContentBlockTargetPath(ContentBlockInfo $block, string $targetExtension): string
+    {
+        if (!PathSecurityUtility::isValidDirectoryName($block->directoryName)) {
+            throw new \RuntimeException('Invalid content block directory name');
+        }
+        $extensionPath = $this->getExtensionPath($targetExtension);
+        $typePath = $extensionPath . '/' . $this->getTypeSubdirectory($block->type);
+        $targetPath = $typePath . '/' . $block->directoryName;
+        PathSecurityUtility::assertPathWithin($targetPath, $extensionPath);
+
+        return $targetPath;
+    }
+
+    /**
+     * @throws \RuntimeException
+     */
+    private function getBasicTargetFile(ContentBlockInfo $block, string $targetExtension): string
+    {
+        if (!PathSecurityUtility::isValidBasicFileName($block->fileName)) {
+            throw new \RuntimeException('Invalid Basic file name');
+        }
+        $extensionPath = $this->getExtensionPath($targetExtension);
+        $targetFile = $extensionPath . '/' . ContentBlockPathUtility::getRelativeBasicsPath() . '/' . $block->fileName;
+        PathSecurityUtility::assertPathWithin($targetFile, $extensionPath);
+
+        return $targetFile;
     }
 
     /**

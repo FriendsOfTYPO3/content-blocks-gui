@@ -31,25 +31,20 @@ final class ImportAnalysis
         public readonly bool $valid,
         public readonly array $errors,
         public readonly string $tempDir,
+        public readonly string $importId = '',
     ) {}
 
+    /**
+     * Client representation. Server-side paths are never exposed, the import
+     * is referenced by its id only.
+     */
     public function toArray(): array
     {
         return [
             'blocks' => array_map(fn($block) => $block->toArray(), $this->blocks),
             'valid' => $this->valid,
             'errors' => $this->errors,
-            'tempDir' => $this->tempDir,
+            'importId' => $this->importId,
         ];
-    }
-
-    public static function fromArray(array $data): self
-    {
-        return new self(
-            blocks: array_map(fn($blockData) => ContentBlockInfo::fromArray($blockData), $data['blocks']),
-            valid: (bool) $data['valid'],
-            errors: $data['errors'] ?? [],
-            tempDir: $data['tempDir'],
-        );
     }
 }

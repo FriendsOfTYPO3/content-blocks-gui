@@ -23,6 +23,9 @@ use FriendsOfTYPO3\ContentBlocksGui\Answer\ErrorBasicNotFoundAnswer;
 use FriendsOfTYPO3\ContentBlocksGui\Answer\ErrorContentBlockNotFoundAnswer;
 use FriendsOfTYPO3\ContentBlocksGui\Answer\ErrorContentBlockUsesYamlTagsAnswer;
 use FriendsOfTYPO3\ContentBlocksGui\Answer\ErrorDownloadContentTypeAnswer;
+use FriendsOfTYPO3\ContentBlocksGui\Answer\ErrorInvalidHostExtensionAnswer;
+use FriendsOfTYPO3\ContentBlocksGui\Answer\ErrorInvalidLanguageAnswer;
+use FriendsOfTYPO3\ContentBlocksGui\Answer\ErrorInvalidNameAnswer;
 use FriendsOfTYPO3\ContentBlocksGui\Answer\ErrorMissingBasicIdentifierAnswer;
 use FriendsOfTYPO3\ContentBlocksGui\Answer\ErrorMissingContentBlockNameAnswer;
 use FriendsOfTYPO3\ContentBlocksGui\Answer\ErrorMissingRequiredFieldAnswer;
@@ -103,6 +106,28 @@ class ContentBlocksUtility
             return new ErrorMissingRequiredFieldAnswer($missingFields);
         }
 
+        // Vendor, name and host extension end up in file system paths.
+        $isBasic = ($parsedBody['contentType'] ?? '') === 'basic';
+        $invalidFields = [];
+        foreach (['vendor' => 'Vendor', 'name' => 'Name', 'initialVendor' => 'Initial vendor', 'initialName' => 'Initial name'] as $key => $label) {
+            $value = $parsedBody[$key] ?? '';
+            if ($value === '' && str_starts_with($key, 'initial')) {
+                continue;
+            }
+            $isValid = is_string($value) && ($isBasic
+                ? PathSecurityUtility::isValidDirectoryName($value)
+                : PathSecurityUtility::isValidNamePart($value));
+            if (!$isValid) {
+                $invalidFields[] = $label;
+            }
+        }
+        if ($invalidFields !== []) {
+            return new ErrorInvalidNameAnswer($invalidFields);
+        }
+        if (!$this->isAvailableHostExtension($extension)) {
+            return new ErrorInvalidHostExtensionAnswer();
+        }
+
         try {
             $data = $this->contentTypeService->getContentTypeData($parsedBody);
             return match ($parsedBody['contentType']) {
@@ -116,6 +141,17 @@ class ContentBlocksUtility
             $this->logger->error($e->getMessage());
             return new ErrorSaveContentTypeAnswer($e->getMessage());
         }
+    }
+
+    /**
+     * Host extensions are limited to the packages EXT:content_blocks offers
+     * for storing Content Blocks. Core and third party packages are excluded.
+     */
+    protected function isAvailableHostExtension(mixed $extension): bool
+    {
+        return is_string($extension)
+            && PathSecurityUtility::isValidExtensionKey($extension)
+            && $this->extensionUtility->isEditable($extension);
     }
 
     public function downloadContentBlock(object|array|null $getParsedBody): ResponseInterface
@@ -185,6 +221,19 @@ class ContentBlocksUtility
         ?string $customTypeName = null,
         ?string $customTableName = null,
     ): void {
+        if (!PathSecurityUtility::isValidNamePart($targetVendor) || !PathSecurityUtility::isValidNamePart($targetName)) {
+            throw new \RuntimeException('The target vendor and name may only contain lowercase letters, digits and hyphens.');
+        }
+        if (!$this->isAvailableHostExtension($targetExtension)) {
+            throw new \RuntimeException('The target extension is not available for Content Blocks.');
+        }
+        if ($customTableName !== null && !PathSecurityUtility::isValidTableName($customTableName)) {
+            throw new \RuntimeException('The custom table name is invalid.');
+        }
+        if ($customTypeName !== null && preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $customTypeName) !== 1) {
+            throw new \RuntimeException('The custom type name is invalid.');
+        }
+
         // Check if source content block exists
         if (!$this->contentBlockRegistry->hasContentBlock($sourceName)) {
             throw new \RuntimeException('Source content block "' . $sourceName . '" does not exist.');
@@ -222,6 +271,10 @@ class ContentBlocksUtility
 
         $targetExtPath = 'EXT:' . $targetExtension . '/ContentBlocks/' . $contentTypeFolder . '/' . $targetName . '/';
         $targetAbsolutePath = ExtensionManagementUtility::resolvePackagePath($targetExtPath);
+        PathSecurityUtility::assertPathWithin(
+            $targetAbsolutePath,
+            ExtensionManagementUtility::resolvePackagePath('EXT:' . $targetExtension . '/'),
+        );
 
         // Check if target directory already exists to prevent overwriting
         if (is_dir($targetAbsolutePath)) {
@@ -331,6 +384,13 @@ class ContentBlocksUtility
         string $targetExtension,
         string $targetIdentifier,
     ): void {
+        if (!PathSecurityUtility::isValidBasicIdentifier($targetIdentifier)) {
+            throw new \RuntimeException('The target identifier must have the format "Vendor/Name" and may only contain letters, digits, hyphens and underscores.');
+        }
+        if (!$this->isAvailableHostExtension($targetExtension)) {
+            throw new \RuntimeException('The target extension is not available for Content Blocks.');
+        }
+
         // Load basics to ensure registry is populated
         $this->basicsRegistry = $this->basicsLoader->loadUncached();
 
@@ -366,6 +426,7 @@ class ContentBlocksUtility
         $identifierParts = explode('/', $targetIdentifier);
         $targetFileName = end($identifierParts) . '.yaml';
         $targetFilePath = $targetBasePath . $targetFileName;
+        PathSecurityUtility::assertPathWithin($targetFilePath, $targetBasePath);
 
         // Check if target file already exists (prevent overwriting)
         if (file_exists($targetFilePath)) {
@@ -1195,9 +1256,15 @@ class ContentBlocksUtility
                 $absoluteLanguagePath = GeneralUtility::getFileAbsFileName($languagePath);
                 $destinationFile = $absoluteLanguagePath;
                 $targetLanguage = $parsedBody['targetLanguage'];
-                if ($targetLanguage !== 'default') {
-                    $destinationFile = str_replace('Labels.xlf', $parsedBody['targetLanguage'] . '.Labels.xlf', $absoluteLanguagePath);
+                if (!is_string($targetLanguage)
+                    || ($targetLanguage !== 'default' && !PathSecurityUtility::isValidLanguageKey($targetLanguage))
+                ) {
+                    return new ErrorInvalidLanguageAnswer();
                 }
+                if ($targetLanguage !== 'default') {
+                    $destinationFile = str_replace('Labels.xlf', $targetLanguage . '.Labels.xlf', $absoluteLanguagePath);
+                }
+                PathSecurityUtility::assertPathWithin($destinationFile, dirname($absoluteLanguagePath));
                 if (file_exists($absoluteLanguagePath)) {
                     $originalData = file_get_contents($absoluteLanguagePath);
                     $originalXlif = new \SimpleXMLElement($originalData);

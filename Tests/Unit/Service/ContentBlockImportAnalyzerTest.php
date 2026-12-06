@@ -21,6 +21,7 @@ use FriendsOfTYPO3\ContentBlocksGui\Service\ContentBlockImportAnalyzer;
 use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\ContentBlocks\Service\PackageResolver;
 use TYPO3\CMS\ContentBlocks\Utility\ContentBlockPathUtility;
+use TYPO3\CMS\Core\Resource\Security\FileNameValidator;
 use TYPO3\TestingFramework\Core\Unit\UnitTestCase;
 
 final class ContentBlockImportAnalyzerTest extends UnitTestCase
@@ -32,7 +33,7 @@ final class ContentBlockImportAnalyzerTest extends UnitTestCase
         parent::setUp();
 
         $packageResolver = $this->createMock(PackageResolver::class);
-        $this->subject = new ContentBlockImportAnalyzer($packageResolver);
+        $this->subject = new ContentBlockImportAnalyzer($packageResolver, new FileNameValidator());
     }
 
     #[Test]

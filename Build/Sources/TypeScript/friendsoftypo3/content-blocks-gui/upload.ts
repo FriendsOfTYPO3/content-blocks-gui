@@ -18,7 +18,7 @@ interface ImportAnalysis {
   blocks: ContentBlockInfo[];
   valid: boolean;
   errors: string[];
-  tempDir: string;
+  importId: string;
 }
 
 interface ImportResult {
@@ -465,8 +465,7 @@ export class ContentBlockUpload extends LitElement {
 
       const response = await new AjaxRequest(TYPO3.settings.ajaxUrls.content_blocks_gui_import)
         .post({
-          analysis: this.analysis,
-          targetExtension: this.targetExtension,
+          importId: this.analysis.importId,
           conflicts: conflictsObj
         });
 

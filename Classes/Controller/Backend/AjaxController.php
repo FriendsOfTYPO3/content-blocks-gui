@@ -17,7 +17,6 @@ declare(strict_types=1);
 
 namespace FriendsOfTYPO3\ContentBlocksGui\Controller\Backend;
 
-use FriendsOfTYPO3\ContentBlocksGui\Domain\Model\Dto\ImportAnalysis;
 use FriendsOfTYPO3\ContentBlocksGui\Service\BasicsService;
 use FriendsOfTYPO3\ContentBlocksGui\Service\ContentBlockImportAnalyzer;
 use FriendsOfTYPO3\ContentBlocksGui\Service\ContentBlockImportService;
@@ -35,6 +34,10 @@ use TYPO3\CMS\Core\Page\PageRenderer;
 #[AsController]
 final class AjaxController
 {
+    use AdminAccessTrait;
+
+    private const IMPORT_SESSION_KEY = 'content_blocks_gui_imports';
+
     public function __construct(
         protected readonly ModuleTemplateFactory $moduleTemplateFactory,
         protected PageRenderer $pageRenderer,
@@ -49,17 +52,20 @@ final class AjaxController
 
     public function saveContentTypeAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         return $this->contentBlocksUtility->saveContentType(
             $request->getParsedBody(),
         )->getResponse();
     }
     public function downloadCbAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         return $this->contentBlocksUtility->downloadContentBlock(json_decode($request->getBody()->getContents(), true));
     }
 
     public function downloadBasicAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         $body = json_decode($request->getBody()->getContents(), true);
 
         if (!isset($body['identifier'])) {
@@ -78,6 +84,7 @@ final class AjaxController
      */
     public function saveBasicAjaxAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         $body = $request->getParsedBody();
 
         $mode = $body['mode'] ?? 'new';
@@ -124,16 +131,19 @@ final class AjaxController
 
     public function listIconsAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         return $this->contentBlocksUtility->getIconsList()->getResponse();
     }
 
     public function listBasicsAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         return $this->contentBlocksUtility->getBasicList()->getResponse();
     }
 
     public function getBasicAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         return $this->contentBlocksUtility->getBasicByName(
             $request->getParsedBody(),
         )->getResponse();
@@ -141,6 +151,7 @@ final class AjaxController
 
     public function getTranslationAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         return $this->contentBlocksUtility->getTranslationsByContentBlockName(
             $request->getParsedBody(),
         )->getResponse();
@@ -148,6 +159,7 @@ final class AjaxController
 
     public function saveTranslationAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         return $this->contentBlocksUtility->saveTranslationFile(
             $request->getParsedBody(),
         )->getResponse();
@@ -158,6 +170,7 @@ final class AjaxController
      */
     public function listByTypeAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         $queryParams = $request->getQueryParams();
         $type = $queryParams['type'] ?? 'content-element';
 
@@ -196,6 +209,7 @@ final class AjaxController
      */
     public function saveAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         $parsedBody = $request->getParsedBody();
         return $this->contentBlocksUtility->saveContentType(
             $parsedBody,
@@ -208,6 +222,7 @@ final class AjaxController
      */
     public function validateRecordTypeDuplicationAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         $queryParams = $request->getQueryParams();
 
         $validation = $this->contentBlocksUtility->validateRecordTypeDuplication(
@@ -225,6 +240,7 @@ final class AjaxController
      */
     public function multiDownloadAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         try {
             $parsedBody = $request->getParsedBody();
             $blocks = $parsedBody['blocks'] ?? [];
@@ -263,6 +279,7 @@ final class AjaxController
      */
     public function uploadAndAnalyzeAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         try {
             $uploadedFiles = $request->getUploadedFiles();
             $parsedBody = $request->getParsedBody();
@@ -272,9 +289,9 @@ final class AjaxController
             }
 
             $uploadedFile = $uploadedFiles['file'];
-            $targetExtension = $parsedBody['targetExtension'] ?? null;
+            $targetExtension = is_array($parsedBody) ? ($parsedBody['targetExtension'] ?? null) : null;
 
-            if (!$targetExtension) {
+            if (!is_string($targetExtension) || $targetExtension === '') {
                 return new JsonResponse(['error' => 'No target extension specified'], 400);
             }
 
@@ -286,6 +303,7 @@ final class AjaxController
 
             // Analyze ZIP
             $analysis = $this->importAnalyzer->analyzeZip($tempPath, $targetExtension);
+            $this->rememberImport($analysis->importId, $targetExtension);
 
             return new JsonResponse([
                 'success' => true,
@@ -301,26 +319,48 @@ final class AjaxController
 
     /**
      * Execute import after user confirmation
+     *
+     * Only the import id and the conflict resolutions are taken from the
+     * request. The analysis is re-created on the server from the directory
+     * that belongs to the import id of the current backend session.
      */
     public function executeImportAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         try {
             $parsedBody = $request->getParsedBody();
+            $importId = is_array($parsedBody) ? ($parsedBody['importId'] ?? null) : null;
 
-            if (!isset($parsedBody['analysis']) || !isset($parsedBody['targetExtension'])) {
-                return new JsonResponse(['error' => 'Missing required parameters'], 400);
+            if (!is_string($importId) || !ContentBlockImportAnalyzer::isValidImportId($importId)) {
+                return new JsonResponse(['success' => false, 'error' => 'Missing or invalid import id'], 400);
             }
 
-            $analysis = ImportAnalysis::fromArray($parsedBody['analysis']);
-            $targetExtension = $parsedBody['targetExtension'];
-            $conflictResolutions = $parsedBody['conflicts'] ?? [];
+            $targetExtension = $this->getRememberedImports()[$importId]['targetExtension'] ?? null;
+            if (!is_string($targetExtension)) {
+                return new JsonResponse([
+                    'success' => false,
+                    'error' => 'Unknown import. Please upload the ZIP file again.',
+                ], 400);
+            }
 
-            // Execute import
-            $result = $this->importService->importContentBlocks(
-                $analysis,
-                $targetExtension,
-                $conflictResolutions,
-            );
+            $conflictResolutions = [];
+            foreach ((array) ($parsedBody['conflicts'] ?? []) as $blockName => $strategy) {
+                $conflictResolutions[(string) $blockName] = $strategy === 'overwrite' ? 'overwrite' : 'skip';
+            }
+
+            try {
+                $analysis = $this->importAnalyzer->analyzeImport($importId, $targetExtension);
+
+                // Execute import
+                $result = $this->importService->importContentBlocks(
+                    $analysis,
+                    $targetExtension,
+                    $conflictResolutions,
+                );
+            } finally {
+                $this->importAnalyzer->removeImport($importId);
+                $this->forgetImport($importId);
+            }
 
             return new JsonResponse([
                 'success' => true,
@@ -332,6 +372,38 @@ final class AjaxController
                 'error' => $e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * @return array<string, array{targetExtension: string, tstamp: int}>
+     */
+    private function getRememberedImports(): array
+    {
+        $imports = $this->getBackendUser()->getSessionData(self::IMPORT_SESSION_KEY);
+        if (!is_array($imports)) {
+            return [];
+        }
+        // Forget imports whose directories are removed by the analyzer anyway
+        return array_filter(
+            $imports,
+            static fn($import): bool => is_array($import)
+                && is_string($import['targetExtension'] ?? null)
+                && (int) ($import['tstamp'] ?? 0) > time() - 3600,
+        );
+    }
+
+    private function rememberImport(string $importId, string $targetExtension): void
+    {
+        $imports = $this->getRememberedImports();
+        $imports[$importId] = ['targetExtension' => $targetExtension, 'tstamp' => time()];
+        $this->getBackendUser()->setAndSaveSessionData(self::IMPORT_SESSION_KEY, $imports);
+    }
+
+    private function forgetImport(string $importId): void
+    {
+        $imports = $this->getRememberedImports();
+        unset($imports[$importId]);
+        $this->getBackendUser()->setAndSaveSessionData(self::IMPORT_SESSION_KEY, $imports);
     }
 
     /**
@@ -350,7 +422,7 @@ final class AjaxController
         }
 
         // File extension
-        if (!str_ends_with($file->getClientFilename(), '.zip')) {
+        if (!str_ends_with(strtolower((string) $file->getClientFilename()), '.zip')) {
             throw new \RuntimeException('File must have .zip extension');
         }
 

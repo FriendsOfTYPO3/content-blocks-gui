@@ -45,6 +45,8 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
 #[AsController]
 final class ContentBlocksGuiController
 {
+    use AdminAccessTrait;
+
     protected ModuleTemplate $moduleTemplate;
 
     public function __construct(
@@ -67,6 +69,7 @@ final class ContentBlocksGuiController
      */
     public function indexAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         $this->moduleTemplate = $this->moduleTemplateFactory->create($request);
         $contentBlocks = $this->contentBlocksUtility->getAvailableContentBlocks();
         $availableExtensions = $this->extensionUtility->findAvailableExtensions();
@@ -90,6 +93,7 @@ final class ContentBlocksGuiController
      */
     public function editAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         $this->moduleTemplate = $this->moduleTemplateFactory->create($request);
         $this->buttonBarUtility->addEditButtonBar($this->moduleTemplate);
         $redirect = $this->handleAction($request);
@@ -104,6 +108,7 @@ final class ContentBlocksGuiController
      */
     public function deleteAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         $queryParams = $request->getQueryParams();
         if (empty($queryParams['name'])) {
             throw new RouteNotFoundException('Missing required content block data');
@@ -117,6 +122,7 @@ final class ContentBlocksGuiController
      */
     public function deleteBasicAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         $queryParams = $request->getQueryParams();
         if (empty($queryParams['identifier'])) {
             throw new RouteNotFoundException('Missing required basic identifier');
@@ -149,6 +155,7 @@ final class ContentBlocksGuiController
      */
     public function duplicateAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         $queryParams = $request->getQueryParams();
 
         // Validate required parameters
@@ -273,6 +280,7 @@ final class ContentBlocksGuiController
      */
     public function editBasicAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         $this->moduleTemplate = $this->moduleTemplateFactory->create($request);
         $this->buttonBarUtility->addEditButtonBar($this->moduleTemplate);
         $this->handleBasicAction($request);
@@ -284,6 +292,7 @@ final class ContentBlocksGuiController
      */
     public function duplicateBasicAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         $queryParams = $request->getQueryParams();
 
         // Validate required parameters
@@ -385,6 +394,7 @@ final class ContentBlocksGuiController
      */
     public function listBasicsApiAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         try {
             $basics = $this->basicsService->listBasics();
             return new JsonResponse([
@@ -410,6 +420,7 @@ final class ContentBlocksGuiController
      */
     public function loadBasicApiAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         $queryParams = $request->getQueryParams();
         $identifier = $queryParams['identifier'] ?? '';
 
@@ -451,6 +462,7 @@ final class ContentBlocksGuiController
      */
     public function saveBasicApiAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         $body = $request->getParsedBody();
 
         $mode = $body['mode'] ?? 'new';  // 'new' or 'edit'
@@ -546,6 +558,7 @@ final class ContentBlocksGuiController
      */
     public function saveContentBlockAndCloseAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         $body = $request->getParsedBody();
 
         $contentType = $body['contentType'] ?? 'content-element';
@@ -650,6 +663,7 @@ final class ContentBlocksGuiController
      */
     public function validateBasicApiAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         $body = $request->getParsedBody();
 
         $identifier = $body['identifier'] ?? '';
@@ -718,6 +732,7 @@ final class ContentBlocksGuiController
      */
     public function getBasicUsageApiAction(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertAdminAccess();
         $queryParams = $request->getQueryParams();
         $identifier = $queryParams['identifier'] ?? '';
 

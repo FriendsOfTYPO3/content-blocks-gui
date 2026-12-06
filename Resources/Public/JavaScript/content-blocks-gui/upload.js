@@ -10,17 +10,17 @@
  *
  * The TYPO3 project - inspiring people to share!
  */
-import{LitElement as m,html as i,nothing as h}from"lit";import{state as c,customElement as f}from"lit/decorators.js";import u from"@typo3/core/ajax/ajax-request.js";var a=function(p,e,t,s){var r=arguments.length,n=r<3?e:s===null?s=Object.getOwnPropertyDescriptor(e,t):s,o;if(typeof Reflect=="object"&&typeof Reflect.decorate=="function")n=Reflect.decorate(p,e,t,s);else for(var d=p.length-1;d>=0;d--)(o=p[d])&&(n=(r<3?o(n):r>3?o(e,t,n):o(e,t))||n);return r>3&&n&&Object.defineProperty(e,t,n),n};let l=class extends m{constructor(){super(...arguments),this.availableExtensions=[],this.uploadedFile=null,this.analysis=null,this.targetExtension="samples",this.conflicts=new Map,this.step="upload",this.isUploading=!1,this.result=null,this.error=null}createRenderRoot(){return this}firstUpdated(){this.availableExtensions.length>0&&!this.targetExtension&&(this.targetExtension=this.availableExtensions[0].extension)}render(){return i`
+import{LitElement as m,html as r,nothing as h}from"lit";import{state as c,customElement as f}from"lit/decorators.js";import u from"@typo3/core/ajax/ajax-request.js";var a=function(p,e,t,s){var i=arguments.length,n=i<3?e:s===null?s=Object.getOwnPropertyDescriptor(e,t):s,o;if(typeof Reflect=="object"&&typeof Reflect.decorate=="function")n=Reflect.decorate(p,e,t,s);else for(var d=p.length-1;d>=0;d--)(o=p[d])&&(n=(i<3?o(n):i>3?o(e,t,n):o(e,t))||n);return i>3&&n&&Object.defineProperty(e,t,n),n};let l=class extends m{constructor(){super(...arguments),this.availableExtensions=[],this.uploadedFile=null,this.analysis=null,this.targetExtension="samples",this.conflicts=new Map,this.step="upload",this.isUploading=!1,this.result=null,this.error=null}createRenderRoot(){return this}firstUpdated(){this.availableExtensions.length>0&&!this.targetExtension&&(this.targetExtension=this.availableExtensions[0].extension)}render(){return r`
       <div class="content-block-upload">
         ${this.renderStepContent()}
       </div>
-    `}renderStepContent(){switch(this.step){case"upload":return this.renderUploadStep();case"analysis":return this.renderAnalysisStep();case"import":return this.renderImportStep();case"result":return this.renderResultStep();default:return h}}renderUploadStep(){return i`
+    `}renderStepContent(){switch(this.step){case"upload":return this.renderUploadStep();case"analysis":return this.renderAnalysisStep();case"import":return this.renderImportStep();case"result":return this.renderResultStep();default:return h}}renderUploadStep(){return r`
       <div class="card">
         <div class="card-header">
           <h3>Upload Content Block(s)</h3>
         </div>
         <div class="card-body">
-          ${this.error?i`
+          ${this.error?r`
             <div class="alert alert-danger" role="alert">
               <strong>Error:</strong> ${this.error}
             </div>
@@ -38,7 +38,7 @@ import{LitElement as m,html as i,nothing as h}from"lit";import{state as c,custom
               @change="${this.handleFileSelect}"
               ?disabled="${this.isUploading}"
             />
-            ${this.uploadedFile?i`
+            ${this.uploadedFile?r`
               <small class="form-text text-muted">
                 Selected: ${this.uploadedFile.name} (${this.formatFileSize(this.uploadedFile.size)})
               </small>
@@ -56,7 +56,7 @@ import{LitElement as m,html as i,nothing as h}from"lit";import{state as c,custom
               @change="${e=>this.targetExtension=e.target.value}"
               ?disabled="${this.isUploading}"
             >
-              ${this.availableExtensions.map(e=>i`
+              ${this.availableExtensions.map(e=>r`
                 <option value="${e.extension}">${e.package} (${e.extension})</option>
               `)}
             </select>
@@ -80,14 +80,14 @@ import{LitElement as m,html as i,nothing as h}from"lit";import{state as c,custom
             @click="${this.handleAnalyze}"
             ?disabled="${!this.uploadedFile||this.isUploading}"
           >
-            ${this.isUploading?i`
+            ${this.isUploading?r`
               <span class="spinner-border spinner-border-sm me-1"></span>
               Analyzing...
             `:"Analyze & Continue"}
           </button>
         </div>
       </div>
-    `}renderAnalysisStep(){if(!this.analysis)return h;const e=this.analysis.blocks.filter(s=>s.conflict!==""),t=this.analysis.blocks.filter(s=>s.conflict==="");return i`
+    `}renderAnalysisStep(){if(!this.analysis)return h;const e=this.analysis.blocks.filter(s=>s.conflict!==""),t=this.analysis.blocks.filter(s=>s.conflict==="");return r`
       <div class="card">
         <div class="card-header">
           <h3>Import to Extension: "${this.targetExtension}"</h3>
@@ -113,7 +113,7 @@ import{LitElement as m,html as i,nothing as h}from"lit";import{state as c,custom
           </button>
         </div>
       </div>
-    `}renderImportStep(){return i`
+    `}renderImportStep(){return r`
       <div class="card">
         <div class="card-header">
           <h3>Importing Content Blocks...</h3>
@@ -125,7 +125,7 @@ import{LitElement as m,html as i,nothing as h}from"lit";import{state as c,custom
           <p class="mt-3">Please wait while content blocks are being imported...</p>
         </div>
       </div>
-    `}renderResultStep(){if(!this.result)return h;const e=this.result.errors.length>0,t=this.result.imported.length>0,s=this.result.skipped.length>0;return i`
+    `}renderResultStep(){if(!this.result)return h;const e=this.result.errors.length>0,t=this.result.imported.length>0,s=this.result.skipped.length>0;return r`
       <div class="card">
         <div class="card-header">
           <h3>
@@ -133,32 +133,32 @@ import{LitElement as m,html as i,nothing as h}from"lit";import{state as c,custom
           </h3>
         </div>
         <div class="card-body">
-          ${t?i`
+          ${t?r`
             <div class="alert alert-success">
               <h4>Successfully Imported (${this.result.imported.length}):</h4>
               ${this.renderResultBlocksByType(this.result.imported)}
             </div>
           `:""}
 
-          ${s?i`
+          ${s?r`
             <div class="alert alert-info">
               <h4>Skipped (${this.result.skipped.length}):</h4>
               ${this.renderResultBlocksByType(this.result.skipped,!0)}
             </div>
           `:""}
 
-          ${e?i`
+          ${e?r`
             <div class="alert alert-danger">
               <h4>Errors (${this.result.errors.length}):</h4>
               <ul class="mb-0">
-                ${this.result.errors.map(r=>i`
-                  <li><strong>${r.block}:</strong> ${r.error}</li>
+                ${this.result.errors.map(i=>r`
+                  <li><strong>${i.block}:</strong> ${i.error}</li>
                 `)}
               </ul>
             </div>
           `:""}
 
-          ${t?i`
+          ${t?r`
             <p class="mt-3">
               <strong>Success:</strong> Cache cleared and content blocks registered.
             </p>
@@ -179,7 +179,7 @@ import{LitElement as m,html as i,nothing as h}from"lit";import{state as c,custom
           </button>
         </div>
       </div>
-    `}renderBlockInfo(e){return i`
+    `}renderBlockInfo(e){return r`
       <div class="card mb-2 border-success">
         <div class="card-body">
           <h5 class="card-title">
@@ -187,7 +187,7 @@ import{LitElement as m,html as i,nothing as h}from"lit";import{state as c,custom
           </h5>
           <p class="card-text mb-1">
             <strong>Type:</strong> ${this.getTypeLabel(e.type)}
-            ${e.table!==""?i`<span class="text-muted">(${e.table})</span>`:""}
+            ${e.table!==""?r`<span class="text-muted">(${e.table})</span>`:""}
           </p>
           <p class="card-text mb-1">
             <strong>Files:</strong> ${e.files.length} file(s)
@@ -197,7 +197,7 @@ import{LitElement as m,html as i,nothing as h}from"lit";import{state as c,custom
           </p>
         </div>
       </div>
-    `}renderBlockInfoWithConflict(e){const t=this.conflicts.get(e.name)||"skip";return i`
+    `}renderBlockInfoWithConflict(e){const t=this.conflicts.get(e.name)||"skip";return r`
       <div class="card mb-2 border-warning">
         <div class="card-body">
           <h5 class="card-title">
@@ -205,7 +205,7 @@ import{LitElement as m,html as i,nothing as h}from"lit";import{state as c,custom
           </h5>
           <p class="card-text mb-1">
             <strong>Type:</strong> ${this.getTypeLabel(e.type)}
-            ${e.table!==""?i`<span class="text-muted">(${e.table})</span>`:""}
+            ${e.table!==""?r`<span class="text-muted">(${e.table})</span>`:""}
           </p>
           <p class="card-text mb-2">
             <strong>Files:</strong> ${e.files.length} file(s)
@@ -245,19 +245,19 @@ import{LitElement as m,html as i,nothing as h}from"lit";import{state as c,custom
           </div>
         </div>
       </div>
-    `}handleFileSelect(e){const t=e.target;this.uploadedFile=t.files?.[0]||null,this.error=null}async handleAnalyze(){if(this.uploadedFile){this.isUploading=!0,this.error=null;try{const e=new FormData;e.append("file",this.uploadedFile),e.append("targetExtension",this.targetExtension);const s=await(await new u(TYPO3.settings.ajaxUrls.content_blocks_gui_upload).post(e)).resolve();s.success?(this.analysis=s.analysis,this.step="analysis",this.conflicts.clear(),s.analysis.blocks.forEach(r=>{r.conflict!==""&&this.conflicts.set(r.name,"skip")}),this.requestUpdate()):this.error=s.error||"Failed to analyze ZIP file"}catch(e){let t="Unknown error";if(e?.response)try{const s=await e.response.json();t=s.error||s.message||t}catch{t=e.response.statusText||t}else e instanceof Error?t=e.message:typeof e=="string"&&(t=e);this.error=t}finally{this.isUploading=!1}}}async handleImport(){if(this.analysis){this.step="import";try{const e={};this.conflicts.forEach((r,n)=>{e[n]=r});const s=await(await new u(TYPO3.settings.ajaxUrls.content_blocks_gui_import).post({analysis:this.analysis,targetExtension:this.targetExtension,conflicts:e})).resolve();s.success?(this.result=s.result,this.step="result"):(this.error=s.error||"Failed to import content blocks",this.step="upload")}catch(e){const t=e instanceof Error?e.message:"Unknown error";this.error=`Failed to import: ${t}`,this.step="upload"}}}setConflictResolution(e,t){this.conflicts.set(e,t),this.requestUpdate()}getImportCount(){if(!this.analysis)return 0;let e=0;return this.analysis.blocks.forEach(t=>{(t.conflict===""||this.conflicts.get(t.name)==="overwrite")&&e++}),e}resetToUpload(){this.step="upload",this.uploadedFile=null,this.analysis=null,this.result=null,this.error=null,this.conflicts.clear();const e=this.querySelector("#zipFile");e&&(e.value="")}renderBlocksByType(e,t,s){if(e.length===0)return h;const r=this.groupByType(e);return i`
+    `}handleFileSelect(e){const t=e.target;this.uploadedFile=t.files?.[0]||null,this.error=null}async handleAnalyze(){if(this.uploadedFile){this.isUploading=!0,this.error=null;try{const e=new FormData;e.append("file",this.uploadedFile),e.append("targetExtension",this.targetExtension);const s=await(await new u(TYPO3.settings.ajaxUrls.content_blocks_gui_upload).post(e)).resolve();s.success?(this.analysis=s.analysis,this.step="analysis",this.conflicts.clear(),s.analysis.blocks.forEach(i=>{i.conflict!==""&&this.conflicts.set(i.name,"skip")}),this.requestUpdate()):this.error=s.error||"Failed to analyze ZIP file"}catch(e){let t="Unknown error";if(e?.response)try{const s=await e.response.json();t=s.error||s.message||t}catch{t=e.response.statusText||t}else e instanceof Error?t=e.message:typeof e=="string"&&(t=e);this.error=t}finally{this.isUploading=!1}}}async handleImport(){if(this.analysis){this.step="import";try{const e={};this.conflicts.forEach((i,n)=>{e[n]=i});const s=await(await new u(TYPO3.settings.ajaxUrls.content_blocks_gui_import).post({importId:this.analysis.importId,conflicts:e})).resolve();s.success?(this.result=s.result,this.step="result"):(this.error=s.error||"Failed to import content blocks",this.step="upload")}catch(e){const t=e instanceof Error?e.message:"Unknown error";this.error=`Failed to import: ${t}`,this.step="upload"}}}setConflictResolution(e,t){this.conflicts.set(e,t),this.requestUpdate()}getImportCount(){if(!this.analysis)return 0;let e=0;return this.analysis.blocks.forEach(t=>{(t.conflict===""||this.conflicts.get(t.name)==="overwrite")&&e++}),e}resetToUpload(){this.step="upload",this.uploadedFile=null,this.analysis=null,this.result=null,this.error=null,this.conflicts.clear();const e=this.querySelector("#zipFile");e&&(e.value="")}renderBlocksByType(e,t,s){if(e.length===0)return h;const i=this.groupByType(e);return r`
       <h4 class="mt-3">${t} (${e.length})</h4>
-      ${r.map(([n,o])=>i`
+      ${i.map(([n,o])=>r`
         <h5 class="mt-2 text-muted">${this.getTypeLabel(n)}s (${o.length})</h5>
         ${o.map(d=>s?this.renderBlockInfoWithConflict(d):this.renderBlockInfo(d))}
       `)}
-    `}renderResultBlocksByType(e,t=!1){const s=this.groupByType(e);return i`
-      ${s.map(([r,n])=>i`
-        <h5 class="mb-1 mt-2">${this.getTypeLabel(r)}s (${n.length}):</h5>
+    `}renderResultBlocksByType(e,t=!1){const s=this.groupByType(e);return r`
+      ${s.map(([i,n])=>r`
+        <h5 class="mb-1 mt-2">${this.getTypeLabel(i)}s (${n.length}):</h5>
         <ul class="mb-0">
-          ${n.map(o=>i`
+          ${n.map(o=>r`
             <li>${o.name}${t?" (already exists)":""}</li>
           `)}
         </ul>
       `)}
-    `}groupByType(e){const t=new Map;for(const s of e){const r=t.get(s.type)||[];r.push(s),t.set(s.type,r)}return[...t.entries()]}getTypeLabel(e){return{CONTENT_ELEMENT:"Content Element",PAGE_TYPE:"Page Type",RECORD_TYPE:"Record Type",FILE_TYPE:"File Type",BASIC:"Basic"}[e]||e}getTypeDirectory(e){return{CONTENT_ELEMENT:"ContentElements",PAGE_TYPE:"PageTypes",RECORD_TYPE:"RecordTypes",FILE_TYPE:"FileTypes",BASIC:"Basics"}[e]||e}formatFileSize(e){return e<1024?e+" B":e<1024*1024?(e/1024).toFixed(1)+" KB":(e/(1024*1024)).toFixed(1)+" MB"}};a([c()],l.prototype,"availableExtensions",void 0),a([c()],l.prototype,"uploadedFile",void 0),a([c()],l.prototype,"analysis",void 0),a([c()],l.prototype,"targetExtension",void 0),a([c()],l.prototype,"conflicts",void 0),a([c()],l.prototype,"step",void 0),a([c()],l.prototype,"isUploading",void 0),a([c()],l.prototype,"result",void 0),a([c()],l.prototype,"error",void 0),l=a([f("content-block-upload")],l);export{l as ContentBlockUpload};
+    `}groupByType(e){const t=new Map;for(const s of e){const i=t.get(s.type)||[];i.push(s),t.set(s.type,i)}return[...t.entries()]}getTypeLabel(e){return{CONTENT_ELEMENT:"Content Element",PAGE_TYPE:"Page Type",RECORD_TYPE:"Record Type",FILE_TYPE:"File Type",BASIC:"Basic"}[e]||e}getTypeDirectory(e){return{CONTENT_ELEMENT:"ContentElements",PAGE_TYPE:"PageTypes",RECORD_TYPE:"RecordTypes",FILE_TYPE:"FileTypes",BASIC:"Basics"}[e]||e}formatFileSize(e){return e<1024?e+" B":e<1024*1024?(e/1024).toFixed(1)+" KB":(e/(1024*1024)).toFixed(1)+" MB"}};a([c()],l.prototype,"availableExtensions",void 0),a([c()],l.prototype,"uploadedFile",void 0),a([c()],l.prototype,"analysis",void 0),a([c()],l.prototype,"targetExtension",void 0),a([c()],l.prototype,"conflicts",void 0),a([c()],l.prototype,"step",void 0),a([c()],l.prototype,"isUploading",void 0),a([c()],l.prototype,"result",void 0),a([c()],l.prototype,"error",void 0),l=a([f("content-block-upload")],l);export{l as ContentBlockUpload};
