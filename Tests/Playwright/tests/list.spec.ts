@@ -1,5 +1,6 @@
-import { test, expect } from '@playwright/test';
-import { createAuthContext, openModule } from './helpers';
+import { test, expect, type Page } from '@playwright/test';
+import * as zlib from 'zlib';
+import { createAuthContext, openModule, deleteFromList, MODAL } from './helpers';
 
 test.describe('List View', () => {
   test('module loads list component', async ({ browser }) => {
@@ -198,6 +199,110 @@ test.describe('List View', () => {
     await selectAll.click();
     await expect(downloadButton).toContainText(`(${ceCount + rtCount})`);
 
+    await context.close();
+  });
+});
+
+/**
+ * Builds an uncompressed ZIP archive in memory (no external dependency).
+ */
+function buildZip(entries: Record<string, string>): Buffer {
+  const locals: Buffer[] = [];
+  const centrals: Buffer[] = [];
+  let offset = 0;
+  for (const [name, content] of Object.entries(entries)) {
+    const nameBuffer = Buffer.from(name, 'utf8');
+    const data = Buffer.from(content, 'utf8');
+    const crc = zlib.crc32(data);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(nameBuffer.length, 26);
+    locals.push(local, nameBuffer, data);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(data.length, 20);
+    central.writeUInt32LE(data.length, 24);
+    central.writeUInt16LE(nameBuffer.length, 28);
+    central.writeUInt32LE(offset, 42);
+    centrals.push(central, nameBuffer);
+    offset += 30 + nameBuffer.length + data.length;
+  }
+  const centralDirectory = Buffer.concat(centrals);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(Object.keys(entries).length, 8);
+  end.writeUInt16LE(Object.keys(entries).length, 10);
+  end.writeUInt32LE(centralDirectory.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, centralDirectory, end]);
+}
+
+test.describe('ZIP import', () => {
+  async function openUploadAndAnalyze(page: Page, zip: Buffer) {
+    const frame = await openModule(page);
+    await expect(frame.locator('content-block-list')).toBeAttached({ timeout: 10000 });
+    await frame.locator('[data-action="upload-content-blocks"]').click();
+
+    const upload = page.locator(MODAL).locator('content-block-upload');
+    await expect(upload).toBeVisible({ timeout: 10000 });
+    await upload.locator('#zipFile').setInputFiles({ name: 'import.zip', mimeType: 'application/zip', buffer: zip });
+    // Select explicitly so the component state matches the visible option
+    const select = upload.locator('#targetExtension');
+    await expect(select.locator('option').first()).toBeAttached({ timeout: 5000 });
+    await select.selectOption({ index: 0 });
+    await upload.getByRole('button', { name: 'Analyze & Continue' }).click();
+    return upload;
+  }
+
+  test('imports an uploaded Content Block and never sends server paths to the client', async ({ browser }) => {
+    const context = await createAuthContext(browser);
+    const page = await context.newPage();
+    const name = `pw-import-${Date.now()}`;
+    const zip = buildZip({
+      [`ContentElements/${name}/config.yaml`]: `name: pwvendor/${name}\nfields:\n  - identifier: header\n    useExistingField: true\n`,
+      [`ContentElements/${name}/templates/frontend.html`]: '<p>{data.header}</p>\n',
+      [`ContentElements/${name}/language/labels.xlf`]: '<?xml version="1.0" encoding="UTF-8"?>\n<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2"><file datatype="plaintext" original="labels.xlf" source-language="en" product-name="example"><header/><body><trans-unit id="title"><source>PW Import</source></trans-unit></body></file></xliff>\n',
+    });
+
+    const uploadResponse = page.waitForResponse(r => r.url().includes('contentblocks/gui/upload'));
+    const upload = await openUploadAndAnalyze(page, zip);
+    const analysisBody = await (await uploadResponse).text();
+    expect(analysisBody).toContain('"importId"');
+    expect(analysisBody).not.toContain('tempDir');
+    expect(analysisBody).not.toContain('sourcePath');
+    expect(analysisBody).not.toContain('cb_import_');
+
+    const importRequest = page.waitForRequest(r => r.url().includes('contentblocks/gui/import'));
+    await upload.getByRole('button', { name: /Import 1 Block/ }).click();
+    const postData = (await importRequest).postData() ?? '';
+    expect(postData).toContain('importId');
+    expect(postData).not.toContain('analysis');
+
+    await expect(upload.getByText('Successfully Imported (1)')).toBeVisible({ timeout: 60000 });
+    await upload.getByRole('button', { name: 'Close' }).click();
+
+    await deleteFromList(page, `pwvendor/${name}`);
+    await context.close();
+  });
+
+  test('rejects an archive that contains PHP code', async ({ browser }) => {
+    const context = await createAuthContext(browser);
+    const page = await context.newPage();
+    const zip = buildZip({
+      'ContentElements/pw-evil/config.yaml': 'name: pwvendor/pw-evil\nfields: []\n',
+      'ContentElements/pw-evil/templates/frontend.html': '<p><?php phpinfo(); ?></p>\n',
+    });
+
+    const upload = await openUploadAndAnalyze(page, zip);
+
+    await expect(upload.locator('.alert-danger')).toContainText('PHP code', { timeout: 15000 });
     await context.close();
   });
 });
