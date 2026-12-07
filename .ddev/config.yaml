@@ -28,3 +28,7 @@ webimage_extra_packages:
   - libcairo2
   - libasound2
 
+
+# The Content Blocks GUI only works in the Development application context
+web_environment:
+  - TYPO3_CONTEXT=Development

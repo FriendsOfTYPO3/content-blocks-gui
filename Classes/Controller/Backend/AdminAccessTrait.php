@@ -17,6 +17,7 @@ declare(strict_types=1);
 
 namespace FriendsOfTYPO3\ContentBlocksGui\Controller\Backend;
 
+use FriendsOfTYPO3\ContentBlocksGui\Utility\UsageGuard;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
 use TYPO3\CMS\Core\Http\ImmediateResponseException;
 use TYPO3\CMS\Core\Http\JsonResponse;
@@ -24,7 +25,9 @@ use TYPO3\CMS\Core\Http\JsonResponse;
 /**
  * Second line of defence next to the "inheritAccessFromModule" route option:
  * every action of this extension reads or writes files of other extensions
- * and is therefore restricted to administrators.
+ * and is therefore restricted to administrators. In addition, the extension
+ * is a development tool and refuses to work outside of the Development
+ * application context unless explicitly allowed (see UsageGuard).
  */
 trait AdminAccessTrait
 {
@@ -42,9 +45,25 @@ trait AdminAccessTrait
         }
     }
 
-    private function getBackendUser(): BackendUserAuthentication
+    /**
+     * Administrator and usage allowed in the current application context.
+     *
+     * @throws ImmediateResponseException
+     */
+    private function assertAccess(): void
     {
         $this->assertAdminAccess();
+        if (!UsageGuard::isUsageAllowed()) {
+            throw new ImmediateResponseException(
+                new JsonResponse(['success' => false, 'error' => UsageGuard::getDisabledMessage()], 403),
+                1765000011,
+            );
+        }
+    }
+
+    private function getBackendUser(): BackendUserAuthentication
+    {
+        $this->assertAccess();
         return $GLOBALS['BE_USER'];
     }
 }

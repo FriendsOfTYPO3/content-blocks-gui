@@ -23,6 +23,7 @@ use FriendsOfTYPO3\ContentBlocksGui\Service\FieldMetadataService;
 use FriendsOfTYPO3\ContentBlocksGui\Utility\ButtonBarUtility;
 use FriendsOfTYPO3\ContentBlocksGui\Utility\ContentBlocksUtility;
 use FriendsOfTYPO3\ContentBlocksGui\Utility\ExtensionUtility;
+use FriendsOfTYPO3\ContentBlocksGui\Utility\UsageGuard;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
@@ -71,6 +72,21 @@ final class ContentBlocksGuiController
     {
         $this->assertAdminAccess();
         $this->moduleTemplate = $this->moduleTemplateFactory->create($request);
+        if (!UsageGuard::isUsageAllowed()) {
+            // Explain why the module is empty instead of failing silently
+            $this->moduleTemplate->assignMultiple([
+                'message' => UsageGuard::getDisabledMessage(),
+                'option' => UsageGuard::OPTION_ALLOW,
+            ]);
+            return $this->moduleTemplate->renderResponse('ContentBlocksGui/Disabled');
+        }
+        if (!UsageGuard::isDevelopmentContext()) {
+            $this->addFlashMessage(
+                'TYPO3 does not run in the Development application context. The Content Blocks GUI is only available because the extension setting "' . UsageGuard::OPTION_ALLOW . '" is enabled. Do not use it on production systems.',
+                'Development tool enabled outside of the Development context',
+                ContextualFeedbackSeverity::WARNING,
+            );
+        }
         $contentBlocks = $this->contentBlocksUtility->getAvailableContentBlocks();
         $availableExtensions = $this->extensionUtility->findAvailableExtensions();
 
@@ -93,7 +109,7 @@ final class ContentBlocksGuiController
      */
     public function editAction(ServerRequestInterface $request): ResponseInterface
     {
-        $this->assertAdminAccess();
+        $this->assertAccess();
         $this->moduleTemplate = $this->moduleTemplateFactory->create($request);
         $this->buttonBarUtility->addEditButtonBar($this->moduleTemplate);
         $redirect = $this->handleAction($request);
@@ -108,7 +124,7 @@ final class ContentBlocksGuiController
      */
     public function deleteAction(ServerRequestInterface $request): ResponseInterface
     {
-        $this->assertAdminAccess();
+        $this->assertAccess();
         $queryParams = $request->getQueryParams();
         if (empty($queryParams['name'])) {
             throw new RouteNotFoundException('Missing required content block data');
@@ -122,7 +138,7 @@ final class ContentBlocksGuiController
      */
     public function deleteBasicAction(ServerRequestInterface $request): ResponseInterface
     {
-        $this->assertAdminAccess();
+        $this->assertAccess();
         $queryParams = $request->getQueryParams();
         if (empty($queryParams['identifier'])) {
             throw new RouteNotFoundException('Missing required basic identifier');
@@ -155,7 +171,7 @@ final class ContentBlocksGuiController
      */
     public function duplicateAction(ServerRequestInterface $request): ResponseInterface
     {
-        $this->assertAdminAccess();
+        $this->assertAccess();
         $queryParams = $request->getQueryParams();
 
         // Validate required parameters
@@ -280,7 +296,7 @@ final class ContentBlocksGuiController
      */
     public function editBasicAction(ServerRequestInterface $request): ResponseInterface
     {
-        $this->assertAdminAccess();
+        $this->assertAccess();
         $this->moduleTemplate = $this->moduleTemplateFactory->create($request);
         $this->buttonBarUtility->addEditButtonBar($this->moduleTemplate);
         $this->handleBasicAction($request);
@@ -292,7 +308,7 @@ final class ContentBlocksGuiController
      */
     public function duplicateBasicAction(ServerRequestInterface $request): ResponseInterface
     {
-        $this->assertAdminAccess();
+        $this->assertAccess();
         $queryParams = $request->getQueryParams();
 
         // Validate required parameters
@@ -394,7 +410,7 @@ final class ContentBlocksGuiController
      */
     public function listBasicsApiAction(ServerRequestInterface $request): ResponseInterface
     {
-        $this->assertAdminAccess();
+        $this->assertAccess();
         try {
             $basics = $this->basicsService->listBasics();
             return new JsonResponse([
@@ -420,7 +436,7 @@ final class ContentBlocksGuiController
      */
     public function loadBasicApiAction(ServerRequestInterface $request): ResponseInterface
     {
-        $this->assertAdminAccess();
+        $this->assertAccess();
         $queryParams = $request->getQueryParams();
         $identifier = $queryParams['identifier'] ?? '';
 
@@ -462,7 +478,7 @@ final class ContentBlocksGuiController
      */
     public function saveBasicApiAction(ServerRequestInterface $request): ResponseInterface
     {
-        $this->assertAdminAccess();
+        $this->assertAccess();
         $body = $request->getParsedBody();
 
         $mode = $body['mode'] ?? 'new';  // 'new' or 'edit'
@@ -558,7 +574,7 @@ final class ContentBlocksGuiController
      */
     public function saveContentBlockAndCloseAction(ServerRequestInterface $request): ResponseInterface
     {
-        $this->assertAdminAccess();
+        $this->assertAccess();
         $body = $request->getParsedBody();
 
         $contentType = $body['contentType'] ?? 'content-element';
@@ -663,7 +679,7 @@ final class ContentBlocksGuiController
      */
     public function validateBasicApiAction(ServerRequestInterface $request): ResponseInterface
     {
-        $this->assertAdminAccess();
+        $this->assertAccess();
         $body = $request->getParsedBody();
 
         $identifier = $body['identifier'] ?? '';
@@ -732,7 +748,7 @@ final class ContentBlocksGuiController
      */
     public function getBasicUsageApiAction(ServerRequestInterface $request): ResponseInterface
     {
-        $this->assertAdminAccess();
+        $this->assertAccess();
         $queryParams = $request->getQueryParams();
         $identifier = $queryParams['identifier'] ?? '';
 

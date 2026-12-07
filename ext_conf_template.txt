@@ -1,0 +1,2 @@
+# cat=basic/enable; type=boolean; label=Allow usage outside of the Development context: The Content Blocks GUI writes files into other extensions and changes the database schema. It is a development tool and by default only usable when TYPO3 runs in the Development application context (TYPO3_CONTEXT=Development). Enable this option only if you understand the risk. Do not enable it on production systems.
+allowOutsideDevelopmentContext = 0

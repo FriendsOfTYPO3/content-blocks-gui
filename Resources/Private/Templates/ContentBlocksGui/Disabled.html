@@ -1,0 +1,35 @@
+<html
+    data-namespace-typo3-fluid="true"
+    xmlns:f="http://typo3.org/ns/TYPO3/CMS/Fluid/ViewHelpers">
+
+<f:layout name="Module"/>
+
+<f:section name="Content">
+    <h1>Content Blocks GUI</h1>
+
+    <div class="callout callout-warning" data-content-blocks-gui-disabled="1">
+        <div class="callout-content">
+            <div class="callout-title">Disabled outside of the Development context</div>
+            <div class="callout-body">
+                <p>{message}</p>
+                <p>
+                    This extension writes files into other extensions and changes the database schema.
+                    It must not be used on production systems.
+                </p>
+                <ul>
+                    <li>
+                        Recommended: run your development system with <code>TYPO3_CONTEXT=Development</code>.
+                        The TYPO3 documentation explains
+                        <a href="https://docs.typo3.org/permalink/t3coreapi:application-context" target="_blank" rel="noopener noreferrer" class="text-decoration-underline">how to set the application context</a>.
+                    </li>
+                    <li>
+                        Alternatively enable <code>{option}</code> in
+                        <em>Admin Tools &gt; Settings &gt; Extension Configuration &gt; content_blocks_gui</em>.
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</f:section>
+
+</html>

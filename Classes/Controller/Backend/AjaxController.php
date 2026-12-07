@@ -52,20 +52,20 @@ final class AjaxController
 
     public function saveContentTypeAction(ServerRequestInterface $request): ResponseInterface
     {
-        $this->assertAdminAccess();
+        $this->assertAccess();
         return $this->contentBlocksUtility->saveContentType(
             $request->getParsedBody(),
         )->getResponse();
     }
     public function downloadCbAction(ServerRequestInterface $request): ResponseInterface
     {
-        $this->assertAdminAccess();
+        $this->assertAccess();
         return $this->contentBlocksUtility->downloadContentBlock(json_decode($request->getBody()->getContents(), true));
     }
 
     public function downloadBasicAction(ServerRequestInterface $request): ResponseInterface
     {
-        $this->assertAdminAccess();
+        $this->assertAccess();
         $body = json_decode($request->getBody()->getContents(), true);
 
         if (!isset($body['identifier'])) {
@@ -84,7 +84,7 @@ final class AjaxController
      */
     public function saveBasicAjaxAction(ServerRequestInterface $request): ResponseInterface
     {
-        $this->assertAdminAccess();
+        $this->assertAccess();
         $body = $request->getParsedBody();
 
         $mode = $body['mode'] ?? 'new';
@@ -131,19 +131,19 @@ final class AjaxController
 
     public function listIconsAction(ServerRequestInterface $request): ResponseInterface
     {
-        $this->assertAdminAccess();
+        $this->assertAccess();
         return $this->contentBlocksUtility->getIconsList()->getResponse();
     }
 
     public function listBasicsAction(ServerRequestInterface $request): ResponseInterface
     {
-        $this->assertAdminAccess();
+        $this->assertAccess();
         return $this->contentBlocksUtility->getBasicList()->getResponse();
     }
 
     public function getBasicAction(ServerRequestInterface $request): ResponseInterface
     {
-        $this->assertAdminAccess();
+        $this->assertAccess();
         return $this->contentBlocksUtility->getBasicByName(
             $request->getParsedBody(),
         )->getResponse();
@@ -151,7 +151,7 @@ final class AjaxController
 
     public function getTranslationAction(ServerRequestInterface $request): ResponseInterface
     {
-        $this->assertAdminAccess();
+        $this->assertAccess();
         return $this->contentBlocksUtility->getTranslationsByContentBlockName(
             $request->getParsedBody(),
         )->getResponse();
@@ -159,7 +159,7 @@ final class AjaxController
 
     public function saveTranslationAction(ServerRequestInterface $request): ResponseInterface
     {
-        $this->assertAdminAccess();
+        $this->assertAccess();
         return $this->contentBlocksUtility->saveTranslationFile(
             $request->getParsedBody(),
         )->getResponse();
@@ -170,7 +170,7 @@ final class AjaxController
      */
     public function listByTypeAction(ServerRequestInterface $request): ResponseInterface
     {
-        $this->assertAdminAccess();
+        $this->assertAccess();
         $queryParams = $request->getQueryParams();
         $type = $queryParams['type'] ?? 'content-element';
 
@@ -209,7 +209,7 @@ final class AjaxController
      */
     public function saveAction(ServerRequestInterface $request): ResponseInterface
     {
-        $this->assertAdminAccess();
+        $this->assertAccess();
         $parsedBody = $request->getParsedBody();
         return $this->contentBlocksUtility->saveContentType(
             $parsedBody,
@@ -222,7 +222,7 @@ final class AjaxController
      */
     public function validateRecordTypeDuplicationAction(ServerRequestInterface $request): ResponseInterface
     {
-        $this->assertAdminAccess();
+        $this->assertAccess();
         $queryParams = $request->getQueryParams();
 
         $validation = $this->contentBlocksUtility->validateRecordTypeDuplication(
@@ -240,7 +240,7 @@ final class AjaxController
      */
     public function multiDownloadAction(ServerRequestInterface $request): ResponseInterface
     {
-        $this->assertAdminAccess();
+        $this->assertAccess();
         try {
             $parsedBody = $request->getParsedBody();
             $blocks = $parsedBody['blocks'] ?? [];
@@ -279,7 +279,7 @@ final class AjaxController
      */
     public function uploadAndAnalyzeAction(ServerRequestInterface $request): ResponseInterface
     {
-        $this->assertAdminAccess();
+        $this->assertAccess();
         try {
             $uploadedFiles = $request->getUploadedFiles();
             $parsedBody = $request->getParsedBody();
@@ -326,7 +326,7 @@ final class AjaxController
      */
     public function executeImportAction(ServerRequestInterface $request): ResponseInterface
     {
-        $this->assertAdminAccess();
+        $this->assertAccess();
         try {
             $parsedBody = $request->getParsedBody();
             $importId = is_array($parsedBody) ? ($parsedBody['importId'] ?? null) : null;

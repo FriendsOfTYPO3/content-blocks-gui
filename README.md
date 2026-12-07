@@ -3,9 +3,14 @@
 # TYPO3 Content Blocks GUI
 
 > [!WARNING]
+> **Development tool. Do not install on production systems.** The GUI writes
+> files into other extensions and changes the database schema, which is what a
+> kickstarter is for and exactly what must not be possible on a live site.
+> Since 1.0.3 the module is **disabled outside of the `Development`
+> application context**, see [Development context only](#development-context-only).
+>
 > **Beta state**: This extension may contain bugs and can potentially break
-> your TYPO3 installation. **Do not install on production systems.** Use only
-> in development environments.
+> your TYPO3 installation.
 
 The Content Blocks GUI provides a visual backend module for creating and editing
 [Content Blocks](https://github.com/friendsoftypo3/content-blocks) definitions.
@@ -84,6 +89,31 @@ is `content_blocks_gui`.
 
 After installation, the module is available in the TYPO3 backend under
 **Admin Tools > Content Blocks**.
+
+### Development context only
+
+The module and all of its routes are restricted to administrators and only work
+when TYPO3 runs in the `Development` application context (including sub
+contexts such as `Development/Local`). In any other context the module shows a
+notice and every request is answered with HTTP 403.
+
+Set the context on your development system, for example:
+
+```
+# DDEV: .ddev/config.yaml
+web_environment:
+  - TYPO3_CONTEXT=Development
+```
+
+```
+# Apache: .htaccess or vhost
+SetEnv TYPO3_CONTEXT Development
+```
+
+If you cannot change the application context, an administrator can enable
+`allowOutsideDevelopmentContext` in **Admin Tools > Settings > Extension
+Configuration > content_blocks_gui**. The module then shows a warning. Do not
+enable this option on production systems.
 
 ### ⚠️ Required: prepare a storage extension
 

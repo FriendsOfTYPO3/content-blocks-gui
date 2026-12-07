@@ -47,6 +47,17 @@ final class ImportSecurityTest extends FunctionalTestCase
         'friendsoftypo3/content-blocks-gui',
     ];
 
+    /**
+     * Functional tests run in the Testing context, where the GUI is disabled by default.
+     */
+    protected array $configurationToUseInTestInstance = [
+        'EXTENSIONS' => [
+            'content_blocks_gui' => [
+                'allowOutsideDevelopmentContext' => '1',
+            ],
+        ],
+    ];
+
     private string $zipPath = '';
 
     protected function setUp(): void
